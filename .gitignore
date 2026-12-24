@@ -1,0 +1,22 @@
+# dependencies: npm install, pip install -r sound/requirements.txt
+node_modules/
+.venv/
+__pycache__/
+
+# built page, rendered film and test pictures: too big for git, the tools make them again
+dist/
+render/
+stills/
+
+# raw sound: sound/mix.py makes it again, the page uses rm-rf-memories.mp3
+audio/.cache/
+audio/stems/
+audio/*.wav
+
+# local and private
+.env
+.env.*
+.claude/
+*.log
+.DS_Store
+Thumbs.db

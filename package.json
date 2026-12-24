@@ -1,0 +1,22 @@
+{
+  "name": "rm-rf-memories",
+  "version": "1.0.0",
+  "private": true,
+  "description": "An 88-second film about a terminal that deletes memories, made entirely of code",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "render": "node tools/render.mjs",
+    "stills": "node tools/stills.mjs"
+  },
+  "dependencies": {
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1",
+    "vite": "8.4.6"
+  }
+}
