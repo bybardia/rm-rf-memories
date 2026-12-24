@@ -17,7 +17,9 @@ const slice = (v, u, r) => { const q = v * 0.68, y = -0.33 + (q < 0.55 ? q : q +
 // Loudness of the hum we actually hear, 30 values per second, measured from the finished recording by sound/mix.py.
 // Lightly smoothed, and lifted a little so the wave thins out but never vanishes while she breathes in.
 const heard = (t) => { let s = 0, w = 0; for (let k = -4; k <= 4; k++) { const x = t * HUM.fps + k * 0.75, i = Math.floor(x), a = HUM.values[i] ?? 0, b = HUM.values[i + 1] ?? 0, g = Math.exp(-k * k / 5); s += g * (a + (b - a) * (x - i)); w += g; } return s / w; };
-export function humLevel(t) { const on = smooth(TL.hum.start - 0.5, TL.hum.start + 0.4, t) * (1 - smooth(TL.hum.end + 0.2, TL.hum.end + 1.6, t)); return 0.05 + on * (0.16 + 0.8 * heard(t) ** 0.7); }
+// When she has finished, the others take her tune up and the wave moves with them, a swell on every beat.
+const band = (t) => smooth(TL.hum.end + 0.1, TL.hum.end + 1.5, t) * (0.3 + 0.3 * (0.5 + 0.5 * Math.cos(t * 2 * Math.PI)) ** 2);
+export function humLevel(t) { const on = smooth(TL.hum.start - 0.5, TL.hum.start + 0.4, t) * (1 - smooth(TL.hum.end + 0.2, TL.hum.end + 1.6, t)); return 0.05 + on * (0.16 + 0.8 * heard(t) ** 0.7) + band(t); }
 // The same wave as in the shader. top() is the highest strand at x, which is what wheels and feet stand on.
 const CALM = [-4.6, 0.5, 2.75, 0.45], calm = (x) => 1 - CALM[1] * Math.exp(-((x - CALM[0]) ** 2) * 0.32) - CALM[3] * Math.exp(-((x - CALM[2]) ** 2) * 0.45);
 const top = (x, t) => { const a = Math.abs(x), i = Math.min(62.9, a * 2.6), n = Math.floor(i), e0 = humLevel(t - n * 0.075), e = e0 + (humLevel(t - (n + 1) * 0.075) - e0) * (i - n), S0 = stretch(t), open = smooth(0, lerp(0.55, Math.max(0.05, S0 * 7), 1 - smooth(0.7, 1, S0)), S0 * 9 - a), w = Math.exp(-x * x * 0.018) * open, c = calm(x); let m = -9;
@@ -26,10 +28,10 @@ const top = (x, t) => { const a = Math.abs(x), i = Math.min(62.9, a * 2.6), n = 
 const wheel = (x, R, t) => { let m = -9; for (let k = -6; k <= 6; k++) { const a = k * 0.24; m = Math.max(m, top(x + R * Math.sin(a), t) + R * Math.cos(a)); } return m; };
 function rideOn(bx, t, s) { const R = 0.303 * s; let a = 0, xr, xf, yr, yf; for (let k = 0; k < 4; k++) { const c = Math.cos(a), n = Math.sin(a); xr = bx + s * (-0.43 * c - 0.3 * n); xf = bx + s * (0.47 * c - 0.3 * n); yr = wheel(xr, R, t); yf = wheel(xf, R, t); a = Math.atan2(yf - yr, xf - xr); }
   return at(xr - s * (-0.43 * Math.cos(a) - 0.3 * Math.sin(a)), yr - s * (-0.43 * Math.sin(a) + 0.3 * Math.cos(a)), 0, s, a); }
-function standOn(x, t, s) { const j = danceAt(t * DAD.step); let y = -9; for (const [f, d] of [[j.footL, j.toeL], [j.footR, j.toeR]]) { const l = Math.hypot(...d); for (const u of [-0.04, 0.03, 0.1, 0.17]) y = Math.max(y, top(x + s * (f[0] + (d[0] / l) * u), t) - s * (f[1] + (d[1] / l) * u - 0.045 + 0.02 * smooth(0.05, 0.17, u))); } return y + 0.03; }
+function standOn(x, t, s) { const j = danceAt(t * DAD.step + DAD.lead); let y = -9; for (const [f, d] of [[j.footL, j.toeL], [j.footR, j.toeR]]) { const l = Math.hypot(...d); for (const u of [-0.04, 0.03, 0.1, 0.17]) y = Math.max(y, top(x + s * (f[0] + (d[0] / l) * u), t) - s * (f[1] + (d[1] / l) * u - 0.045 + 0.02 * smooth(0.05, 0.17, u))); } return y + 0.03; }
 // The birds come back last. Each has its own piece of sky: clear of each other, of the kite and of the dancer's hands. [x, y, size]
 export const SKY = [[0.75, 6.05, 0.34], [2.3, 5.15, 0.4], [3.95, 6.1, 0.32], [4.75, 4.45, 0.42], [6.0, 5.75, 0.38], [6.6, 4.05, 0.34], [7.8, 5.25, 0.42], [5.75, 2.75, 0.36], [7.5, 2.7, 0.4], [-4.5, 5.75, 0.36], [-6.2, 4.75, 0.42], [-7.7, 5.9, 0.34]];
-export const DAD = { x: 2.65, s: 1.62, step: 1.5 };
+export const DAD = { x: 2.65, s: 1.62, step: 1.5, lead: 0.14 }; // lead: a pose is reached on the note, not after it
 const at = (x, y, z, s, rz = 0, ry = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, rz)), new THREE.Vector3(s, s, s));
 export default {
   file: 'mom_voice.wav', air: [0.013, 0.0072, 0.0034],
@@ -54,6 +56,6 @@ export default {
     o.u.uOpen.value = stretch(t); o.u.uForm.value = formed(t); L[1] *= smooth(TL.hum.start + 0.8, TL.hum.start + 2.6, t); o.bones[NB - 1].identity(); const [YEL, REDS, , PNK] = TL.hum.phrases.map((p) => p.at), rise = smoother(YEL + 0.7, YEL + 3.2, t), ride = 1 - smoother(REDS - 0.7, REDS + 2.6, t); o.u.uGust.value.set(clamp((t - PNK + 0.4) / 2.8), 0, 0, 1);
     const K0 = at(-1.35 + 0.15 * Math.sin(t * 0.5), 1.6 + 2.75 * rise + 0.16 * Math.sin(t * 0.8), -0.8, 1.12, -0.34 + 0.06 * Math.sin(t), -0.3); o.bones[0].copy(K0); o.u.uB.value.set(0, 0.2, 0).applyMatrix4(K0); o.u.uA.value.set(-2.55, top(-2.55, t), 0); o.u.uCalm.value.set(...CALM);
     const bx = -4.9 + 0.045 * (t - REDS) - 5.6 * ride, spin = (t * 0.8 + bx / 1.9) / BIKE.r, B = rideOn(bx, t, 1.9); poseBike(o.bones, 1, spin, B); poseRider(o.bones, 5, spin, B);
-    poseDancer(o.bones, 19, t * DAD.step, 1, at(DAD.x, standOn(DAD.x, t, DAD.s), 0, DAD.s)); o.u.uJit.value = 0.026; o.u.uForget.value = 0.9; o.u.uTrail.value.set(0.5, 0.75, 0);
+    poseDancer(o.bones, 19, t * DAD.step + DAD.lead, 1, at(DAD.x, standOn(DAD.x, t, DAD.s), 0, DAD.s)); o.u.uJit.value = 0.026; o.u.uForget.value = 0.9; o.u.uTrail.value.set(0.5, 0.75, 0);
   },
 };

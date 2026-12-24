@@ -47,15 +47,15 @@ export default {
   ride(t) { const u = t - IN, street = V * (u - ramp(LG + 0.35, STOP + 0.5, t)), dad = V * (u - ramp(LG + 0.2, STOP, t)); return { street, dad, dx: -0.88 + dad - street, kx: 0.12 + V * u - street, kz: -1.9 * smooth(LG + 0.5, LG + 4.4, t) }; },
   shake(t) { return 0.2 + 0.95 * bump(WOB, 0.75, t) + 0.85 * bump(LG + 0.5, 0.5, t) - 0.1 * smooth(LG + 1, LG + 2, t); },
   update(o, t) {
-    const { street, dad, dx, kx, kz } = this.ride(t), w = this.shake(t), q = t * 7.2, spin = (V * (t - IN)) / BIKE.r, M = (x, y, z) => new THREE.Vector3(x, y, z), free = smooth(LG, LG + 0.5, t);
+    const { street, dad, dx, kx, kz } = this.ride(t), w = this.shake(t), q = t * 2 * Math.PI - 0.13, spin = (V * (t - IN)) / BIKE.r, M = (x, y, z) => new THREE.Vector3(x, y, z), free = smooth(LG, LG + 0.5, t);
     const body = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.17 * w * Math.sin(q), 0.24 * w * Math.sin(q + 0.9) + 0.22 * smooth(LG + 0.8, LG + 2.6, t), 0.055 * w * Math.sin(q + 0.3), 'YXZ')); body.setPosition(kx + 0.05 * w * Math.sin(q * 0.5), 0, kz);
     poseBike(o.bones, 0, spin, body, 0.62 * w * Math.sin(q + 1.7)); poseRider(o.bones, 4, spin, body, w * Math.sin(q + 2.2)); o.u.uScroll.value = street;
-    // Dad: runs with a hand on the seat, lets go, runs out, stands, lifts an arm.
-    const g = (dad * Math.PI) / 2 / 0.38, st = (p) => [Math.cos(p) * 0.38, 0.08 + Math.max(0, -Math.sin(p)) * 0.24], a = st(g), b = st(g + Math.PI), halt = smooth(STOP - 0.45, STOP + 0.15, t), up = smoother(ARM[0], ARM[1], t), seat = M(-0.36, 0.7, 0).applyMatrix4(body);
+    // Dad: runs, three steps to a beat, with a hand on the seat, lets go, runs out, stands, lifts an arm.
+    const g = (dad * Math.PI * 3) / V, st = (p) => [Math.cos(p) * 0.34, 0.08 + Math.max(0, -Math.sin(p)) * 0.24], a = st(g), b = st(g + Math.PI), halt = smooth(STOP - 0.45, STOP + 0.15, t), up = smoother(ARM[0], ARM[1], t), seat = M(-0.36, 0.7, 0).applyMatrix4(body);
     const run = { side: true, pelvis: [dx, 0.85 + 0.025 * Math.cos(g * 2)], lean: 0.42, head: -0.12, handR: [0, 0], bendAR: -1, handL: [0, 0], bendAL: -1, footL: [dx + a[0], a[1]], footR: [dx + b[0], b[1]], bendLL: 1, bendLR: 1, toeL: [1, a[1] > 0.12 ? -0.6 : -0.1], toeR: [1, b[1] > 0.12 ? -0.6 : -0.1] };
     const still = { ...run, pelvis: [dx + 0.02, 0.872 + 0.004 * Math.sin(t * 3)], lean: 0.03, head: 0.04, footL: [dx - 0.13, 0.06], footR: [dx + 0.13, 0.06], toeL: [1, -0.1], toeR: [1, -0.1] }, j = mixPose(run, still, halt);
     // The arm: on the seat, then stretched after it, then down, then up in the air. Angles around the shoulder.
-    const sx = j.pelvis[0] + Math.sin(j.lean) * 0.49, sy = j.pelvis[1] + Math.cos(j.lean) * 0.49, ang = lerp(lerp(-0.42, -0.15, bump(LG + 0.45, 0.55, t)) - 0.95 * smooth(LG + 0.7, STOP, t) * (1 - up), 1.0 + 0.17 * Math.sin((t - ARM[1]) * 6.5) * smooth(ARM[1] - 0.1, ARM[1] + 0.2, t), up), rad = lerp(0.53, 0.55, up), reach = [sx + Math.cos(ang) * rad, sy + Math.sin(ang) * rad];
+    const sx = j.pelvis[0] + Math.sin(j.lean) * 0.49, sy = j.pelvis[1] + Math.cos(j.lean) * 0.49, ang = lerp(lerp(-0.42, -0.15, bump(LG + 0.45, 0.55, t)) - 0.95 * smooth(LG + 0.7, STOP, t) * (1 - up), 1.0 + 0.17 * Math.sin((t - ARM[1]) * 2 * Math.PI) * smooth(ARM[1] - 0.1, ARM[1] + 0.2, t), up), rad = lerp(0.53, 0.55, up), reach = [sx + Math.cos(ang) * rad, sy + Math.sin(ang) * rad];
     j.handR = [lerp(seat.x - 0.105, reach[0], free), lerp(seat.y + 0.07, reach[1], free)]; j.hdR = [lerp(1, Math.cos(ang + 0.25), up), lerp(-0.45 + 0.45 * free, Math.sin(ang + 0.25), up)];
     // The other hand hovers behind the child too, and later rests on his hip.
     const near = 1 - smooth(LG + 0.4, STOP - 0.2, t); j.handL = [lerp(j.pelvis[0] + 0.05 * halt + 0.24 * Math.cos(g) * (1 - halt), seat.x + 0.05, near), lerp(0.94 + 0.09 * halt, seat.y + 0.3 + 0.03 * Math.sin(g), near)];

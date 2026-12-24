@@ -9,7 +9,7 @@ import hum
 T = np.arange(N) / SR
 CACHE = ROOT / 'audio/.cache'
 # stem: level in dB (loudest quarter of its active time), reverb send, room
-MIX = dict(guitar=(-21.5, .22, 'warm'), percussion=(-23.5, .12, 'warm'), bass=(-23.0, .06, 'warm'), bells=(-28.5, .42, 'far'), pad=(-25.5, .30, 'far'), piano=(-20.0, .34, 'far'), keys=(-31.0, .10, 'warm'), heart=(-27.0, .04, 'warm'), pixels=(-31.5, .30, 'far'), tension=(-31.0, .18, 'far'), life=(-30.0, .20, 'warm'), hum=(-15.0, .07, 'warm'), air=(-66.0, 0, 'warm'))
+MIX = dict(stream=(-20.0, .26, 'far'), touch=(-21.5, .26, 'warm'), guitar=(-20.5, .22, 'warm'), percussion=(-20.0, .12, 'warm'), bass=(-20.5, .06, 'warm'), bells=(-25.5, .42, 'far'), pad=(-21.0, .30, 'far'), hits=(-20.0, .24, 'far'), voices=(-14.5, .10, 'far'), keys=(-32.0, .10, 'warm'), heart=(-27.0, .04, 'warm'), pixels=(-32.5, .30, 'far'), life=(-27.5, .20, 'warm'), hum=(-15.6, .07, 'warm'), air=(-66.0, 0, 'warm'))
 
 def build(name):
     import score; t = time.time(); y = score.STEMS[name](); CACHE.mkdir(parents=True, exist_ok=True); np.save(CACHE / f'{name}.npy', y.astype(np.float32)); return name, time.time() - t
@@ -32,26 +32,29 @@ def limit(x, ceil=-1.6):
     for i in range(1, len(s)): s[i] = min(s[i], 1 - (1 - s[i - 1]) * c) if s[i] > s[i - 1] else s[i]
     return x * np.minimum(g, np.interp(np.arange(len(x)), np.arange(len(s)) * 48, s))[:, None]
 
+BAND = ('stream', 'touch', 'guitar', 'percussion', 'bass', 'bells', 'pad', 'hits', 'heart')
+# How loud the band should be, in LUFS over about two seconds. One long climb with two steps back to take a run-up. The end is the top.
+ARC = [(0, -21.5), (4, -20.5), (6.8, -18.5), (8, -17), (18, -16), (27, -15.5), (35, -15), (42, -14.5), (46, -14), (47.5, -15), (49, -15.5), (50, -15), (52.4, -13.5), (53.4, -17), (56, -17.5), (59.8, -14.5), (60.6, -20.5), (64, -20), (68, -19), (72, -18.5), (75.5, -16), (77, -13), (81, -11.5), (83.5, -10), (84.2, -8), (88, -8)]
+def arc(x):
+    """A hand on the fader: slow gain that brings the band to ARC, at most 9 dB either way, without flattening the notes themselves."""
+    p = (kweight(x) ** 2).sum(1); h = SR // 10; e = p[: N // h * h].reshape(-1, h).mean(1); w = np.hanning(21); now = -.691 + 10 * np.log10(np.convolve(e, w / w.sum(), 'same') / np.convolve(np.ones(len(e)), w / w.sum(), 'same') + 1e-9)
+    t = (np.arange(len(e)) + .5) * h / SR; g = np.clip(np.interp(t, *zip(*ARC)) - now, -9, 9); return db(np.interp(T, t, g))
+
 def main():
-    t0 = time.time(); order = ['pad', 'bells', 'guitar', 'bass', 'percussion', 'hum', 'pixels', 'air', 'piano', 'keys', 'heart', 'tension', 'life']
+    t0 = time.time(); order = ['voices', 'pad', 'hum', 'bells', 'guitar', 'stream', 'bass', 'percussion', 'touch', 'hits', 'pixels', 'air', 'keys', 'heart', 'life']
     todo = [n for n in order if 'all' in sys.argv or n in sys.argv or not (CACHE / f'{n}.npy').exists()]
     if todo:
         with ProcessPoolExecutor(min(5, len(todo))) as ex: print('built: ' + ', '.join(f'{n} {t:.0f}s' for n, t in ex.map(build, todo)))
     S = {n: np.load(CACHE / f'{n}.npy').astype(float) for n in order}; rooms = dict(warm=room(11, .7, .42, .010, 8, .8), far=room(12, 1.9, .40, .022, 8, 1.3)); out = {}
-    hush = 1 - ss(TL['silence'][0] - 1.1, TL['silence'][0] - .02, T) + ss(TL['silence'][1], TL['silence'][1] + .02, T)
     for n in order:
-        y = S[n]; lv, send, rm = MIX[n]; y = y * db(lv - level(y)); w = wet(y, rooms[rm]) * send if send else 0 * y; w = filt(w, 'high', 190, 1) if send else w; y = (filt(y, 'high', 38, 2) if n == 'bass' else y) + w
-        if n in FILES:                                                       # a deleted layer is gone: even its echo has left by the time the camera is out
-            y = y * (1 - ss(FILES[n]['removed'] + .25, FILES[n]['out'] + .05, T) + ss(PHRASE[n] - .3, PHRASE[n] - .2, T))[:, None]
-        if n == 'air': y = y * (1 + 1.2 * ss(80, 82, T))[:, None]
-        out[n] = y * hush[:, None]
-    lead = np.sqrt(signal.sosfiltfilt(signal.butter(1, 3, fs=SR, output='sos'), out['hum'].mean(1) ** 2).clip(0)); duck = 1 - .38 * np.clip(lead / (np.percentile(lead[lead > 1e-4], 70)), 0, 1)       # the others lean back when she hums
-    for n in ('guitar', 'percussion', 'bass', 'bells', 'pad'): out[n] *= duck[:, None]
-    m = np.ones(N)
-    for f in FILES.values(): m -= .30 * np.exp(-np.clip(T - f['removed'], 0, None) / .45) * (T >= f['removed'] - .03) * ss(f['removed'] - .03, f['removed'], T)  # the world flinches at every "removed"
-    mix = sum(out.values()) * m[:, None]; mix = filt(mix, 'high', 28, 2); end = TL['duration']; fade = ss(0, .35, T) * (1 - ss(end - .30, end - .005, T)); g = -14 - lufs(mix); y = mix
+        y = S[n]; lv, send, rm = MIX[n]; y = y * db(lv - level(y)); y = np.tanh(y / .5) * .5 if n in ('percussion', 'hits') else y; w = wet(y, rooms[rm]) * send if send else 0 * y; w = filt(w, 'high', 190, 1) if send else w; y = (filt(y, 'high', 38, 2) if n == 'bass' else y) + w
+        out[n] = y
+    lead = np.sqrt(signal.sosfiltfilt(signal.butter(1, 3, fs=SR, output='sos'), out['hum'].mean(1) ** 2).clip(0)); duck = 1 - .42 * np.clip(lead / (np.percentile(lead[lead > 1e-4], 70)), 0, 1)       # the others lean back when she hums
+    ride = arc(sum(out[n] for n in order if n != 'hum'))
+    for n in order: out[n] = out[n] * (ride * (duck if n in BAND else 1) if n != 'hum' else 1 + 0 * ride)[:, None]
+    mix = sum(out.values()); mix = filt(mix, 'high', 28, 2); end = TL['duration']; fade = ss(0, .02, T) * (1 - ss(end - .55, end - .005, T)); g = -14 - lufs(mix); y = mix
     for _ in range(4): y = limit(mix * db(g)); g += -14 - lufs(y)
-    y = limit(mix * db(g)) * fade[:, None] * ((T < TL['silence'][0]) | (T >= TL['silence'][1]))[:, None]
+    y = limit(mix * db(g)) * fade[:, None]
     lim = limit(mix * db(g)); gr = 20 * np.log10(np.abs(lim).max(1).clip(1e-6) / np.abs(mix * db(g)).max(1).clip(1e-6)); loud = np.abs(mix * db(g)).max(1) > .25; hers = gr[loud & (T > TL['hum']['start']) & (T < TL['hum']['end'] + 1)]; gr = gr[loud]; print(f'limiter: at most {gr.min():.1f} dB, more than 1 dB for {(gr < -1).mean() * 100:.1f}% of the loud moments; on her voice at most {hers.min():.1f} dB')
     print(f"master gain {g:+.1f} dB, {lufs(y):.2f} LUFS, true peak {true_peak(y):.2f} dB"); save(ROOT / 'audio/rm-rf-memories_full-mix.wav', y)
     for n in order: save(ROOT / f'audio/stems/{n}.wav', out[n] * db(g))

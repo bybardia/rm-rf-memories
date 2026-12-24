@@ -36,13 +36,13 @@ void main(){
  else if(kind==4.){ // three waveform bars -> one bird, whose place and wing pose come from its own matrix
    int id=int(aDir.x); vec4 B=uBirdP[id]; float ta=B.x; d=vec3(0.,aX.w>1.5?0.:aX.z,0.);
    if(aX.w<1.5){ float m=smoothstep(0.,1.,(ta-.04-aRnd.y*.12)/.34); vec3 C=uBones[id][3].xyz; vec3 b=(uBones[id]*vec4(bird(aX.x,aX.y,B.y,B.z,B.w,aX.w),1.)).xyz;
-     float vib=(1.+(.10+uGust.x)*sin(uT*9.+aDir.z*1.7)*(1.-m))*uGust.w; vec3 home=vec3(p.x,p.y*vib,p.z)+(ta>0.?C-vec3(aDir.y,0.,0.):vec3(0.)); home.x=mix(home.x,ta>0.?C.x:home.x,.6*smoothstep(0.,.25,ta)); p=mix(home,b,m); d*=1.-smoothstep(0.,.35,m); al*=mix(1.,1.2,m); }
+     float vib=uEnv[int(aDir.z)]; vec3 home=vec3(p.x,p.y*vib,p.z)+(ta>0.?C-vec3(aDir.y,0.,0.):vec3(0.)); home.x=mix(home.x,ta>0.?C.x:home.x,.6*smoothstep(0.,.25,ta)); p=mix(home,b,m); d*=1.-smoothstep(0.,.35,m); al*=mix(1.,1.2,m); }
    else al*=mix(1.,.6,smoothstep(0.,1.2,ta)); }
  else if(kind==7.){ float ra=aRnd.x; float id=aDir.x,sz=aDir.z,r1=h1(id+1.),r2=h1(id+31.),r3=h1(id+77.); d=vec3(0.); float ph=uT*(6.+2.*r1)+r1*6.28;
    vec3 C=position+vec3(.30*sin(uT*.41+r1*6.),.16*sin(uT*.53+r2*6.),0.); C=mix(vec3(C.x*.72+.6,-.15,C.z),C,1.-pow(1.-clamp((uGust.x-r1*.4)/.6,0.,1.),2.5)); p=C+face(.55+.5*(r3-.5)+.15*sin(uT*.6+r1*6.),.7*sin(uT*.5+r3*6.28),.3*sin(r2*20.))*(bird(aX.x,aX.y,.62*sin(ph)*(.4+r2)+.14,.8*sin(ph-.75)*(.4+r2)+.05,.45*r1*r3,aX.w)*sz); }
  else if(kind==9.){ float per=aX.x,y=mod(p.y+uT*aX.y,per); p.y=y-.15; p.x+=.22*sin(uT*.7+aRnd.x*40.)*(.3+y*.2); al*=smoothstep(0.,.5,y)*pow(1.-smoothstep(0.,per,y),1.4); }
  else if(kind==10.){ // ink: aX.x is the place along the pen stroke. It is written up to B.x while everything before B.y is already dust.
-   vec4 B=uBirdP[int(aX.y)]; float born=smoothstep(0.,.16,B.x-aX.x-.05*aRnd.y), e=max(0.,B.y-aX.x+.10*(aRnd.z-.5))*B.z; vec3 q=vec3(aRnd.x-.5,aRnd.y-.5,aRnd.z-.5);
+   vec4 B=uBirdP[int(aX.y)]; float born=smoothstep(0.,.05,B.x-aX.x-.02*aRnd.y), e=max(0.,B.y-aX.x+.10*(aRnd.z-.5))*B.z; vec3 q=vec3(aRnd.x-.5,aRnd.y-.5,aRnd.z-.5);
    float sw=n3(vec3(p.xy*2.3,aX.y*7.+uT*.25)); p+=q*(1.-born)*B.w+vec3(.30+.5*(sw-.5),.42+.6*(aRnd.x-.35),0.)*pow(e,1.35)*(.35+aRnd.w)+q*.5*e; d*=1.-smoothstep(0.,.12,e); al*=born*exp(-e*(.7+.9*aRnd.y))*(aX.z>0.?1.-smoothstep(0.,aX.z,e):1.); }
  else if(kind==5.){ float early=1.-smoothstep(.55,1.,uOpen),lone=1.+early*(.75*exp(-(aX.x-.5)*(aX.x-.5)*22.)-.45+.30*sin(aX.x*71.)); float x=position.x*uOpen*lone+aDir.x*(1.-uForm); float y=wave(x,aX.x,aX.y); float y2=wave(x+.03,aX.x,aX.y); p=vec3(x,mix(aDir.y,y,uForm),position.z*(.3+env(abs(x)*2.6))*uForm); d=vec3(1.,(y2-y)/.03*uForm,0.); d*=aX.z/length(d); float e=env(abs(x)*2.6); al*=1.-early*smoothstep(.02,.3,uForm)*smoothstep(3.5,9.8,abs(position.x)); shade*=1.+1.5*(1.-smoothstep(.02,.5,uOpen)); al*=mix(1.,.22+1.1*e,uForm)*exp(-x*x*.02)*mix(1.,smoothstep(0.,.4,uOpen*9.-abs(x)),uForm)*mix(.3+.7*uOpen,1.,smoothstep(.6,1.,uOpen)); d*=mix(.1+.9*uOpen,1.,smoothstep(.6,1.,uOpen)); }
  else if(kind==6.){ float per=aX.x; p.x=mod(p.x-uScroll*aX.y+per*.5,per)-per*.5; al*=smoothstep(per*.5,per*.5-aX.z,abs(p.x)); }
@@ -56,8 +56,8 @@ void main(){
  if(man>.5){ vec3 g=mix((modelMatrix*uBones[int(aG1.x)]*vec4(aG0.xy,0.,1.)).xyz,(modelMatrix*uBones[int(aG1.y)]*vec4(aG0.zw,0.,1.)).xyz,aG1.z),l2=g-modelMatrix[3].xyz; float up=smoothstep(0.,1.8,l2.y);
   g+=(uTrail*pow(aRnd.w,2.)*.5*(.35+up)+dr*.045)*aG1.w; float mot=n3(l2*3.1+vec3(uT*.05,uT*.17,9.)); wd*=0.; w=g; lp=l2;
   shade=aG2.y*mix(.74,1.2,mot)*mix(.8,1.1,up); al=aG2.z*(1.-.5*smoothstep(.2,1.4,aG1.w)*mot); Wd=aG2.x; oc=aG2.w; }
- // Deletion: lose softness, become square pixels, and go the way of uFall. uSweep says which side goes first; people go last.
- float tb=uBreak<0.?-9.:uBreak-aRnd.x*.55-aRnd.y*.25-1.05*n3(lp*.75+7.)+dot(clamp(lp,-7.,7.),uSweep)-.15-man*uStay; float sq=smoothstep(0.,.22,tb); float tf=max(tb-.16,0.); vec3 nf=normalize(uFall),sp=vec3(aRnd.z-.5,aRnd.y-.5,0.)*.35*tf+vec3(aRnd.x-.5,aRnd.w-.5,0.)*.55*tf*tf;
+ // Deletion: lose softness, become square pixels, and go the way of uFall (mist, aX.w = 7, only fades). uSweep says which side goes first; people go last.
+ float tb=uBreak<0.?-9.:uBreak-aRnd.x*.55-aRnd.y*.25-1.05*n3(lp*.75+7.)+dot(clamp(lp,-7.,7.),uSweep)-.15-man*uStay; float mist=kind==0.&&aX.w==7.?1.:0.; float sq=smoothstep(0.,.22,tb)*(1.-mist); al*=1.-mist*smoothstep(-.1,.75,tb); float tf=max(tb-.16,0.); vec3 nf=normalize(uFall),sp=vec3(aRnd.z-.5,aRnd.y-.5,0.)*.35*tf+vec3(aRnd.x-.5,aRnd.w-.5,0.)*.55*tf*tf;
  w+=uFall*tf*tf*(.7+.6*aRnd.z)+sp-nf*dot(sp,nf); wd*=1.-sq; al*=1.-smoothstep(1.1,2.3,tb+aRnd.w*.5);
  mat4 PV=projectionMatrix*viewMatrix; vec4 c=PV*vec4(w,1.),c0=PV*vec4(w-wd,1.),c1=PV*vec4(w+wd,1.);
  if(c.w<.12||al<=.001){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}

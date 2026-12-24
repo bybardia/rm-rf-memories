@@ -36,7 +36,7 @@ def bell(n, vel, r, dur=3.4):
     f = midi(n); t = np.arange(int(dur * SR)) / SR; y = np.zeros(len(t))
     for ratio, g, d in ((1, 1, 1.25), (2.0, .22, .8), (2.76, .30, .42), (5.40, .16, .20), (8.93, .07, .09)):
         if f * ratio < 15000: y += g * np.exp(-t / (d * (880 / f) ** .35)) * np.sin(2 * np.pi * f * ratio * (1 + r.normal(0, .0004)) * t + r.uniform(0, 6.28))
-    k = int(.006 * SR); y[:k] *= np.linspace(0, 1, k) ** .5; y[:k * 2] += filt(r.standard_normal(k * 2), 'high', 4000, 1) * np.hanning(k * 2) * .05; return y * vel * .6
+    k = int(.006 * SR); y[:k] *= np.linspace(0, 1, k) ** .5; y[:k * 2] += filt(r.standard_normal(k * 2), 'high', 4000, 1) * np.hanning(k * 2) * .05; return y * vel * .6 * (1 - ss(dur * .55, dur, t))
 
 def pad(ns, dur, r, dark=900, att=.7, rel=1.1):
     """Slow bowed glass: a few detuned voices per note, low-passed, each drifting on its own."""
@@ -120,3 +120,23 @@ def flutter(r, dur, rate=11, near=.5):
 def scratch(r, dur, f=3200):
     """One pen stroke on paper."""
     n = int(dur * SR); u = np.arange(n) / n; e = ss(0, .15, u) * (1 - ss(.7, 1, u)) * (.7 + .3 * np.sin(2 * np.pi * (2.2 * u + r.random()))); return filt(filt(r.standard_normal(n), 'band', [f * .55, f * 1.7], 1), 'high', 1200, 1) * e
+
+def pluck(n, vel, r, dur=1.1, ring=1.0):
+    """A small wooden tongue, for everything a finger or a foot does."""
+    f = midi(n); t = np.arange(int(dur * SR)) / SR; y = sum(g * np.exp(-t / (d * ring * (440 / f) ** .4)) * np.sin(2 * np.pi * f * q * t + r.uniform(0, 6.28)) for q, g, d in ((1, 1, .34), (3.0, .16, .09), (5.95, .10, .035)))
+    k = int(.012 * SR); y[:k] += filt(r.standard_normal(k), 'band', [900, 5000], 1) * np.hanning(k) * .34; return y * ss(0, .0015, t) * (1 - ss(dur - .1, dur, t)) * vel
+
+def boom(r, dur=1.3, f0=96, f1=38):
+    """A big soft drum in a hall."""
+    t = np.arange(int(dur * SR)) / SR; ph = 2 * np.pi * np.cumsum(f1 + (f0 - f1) * np.exp(-t / .055)) / SR; y = np.sin(ph) * np.exp(-t / (dur * .30)) + .35 * np.sin(2 * ph) * np.exp(-t / .16)
+    n = filt(r.standard_normal(len(t)), 'band', [90, 900], 1) * np.exp(-t / .045); return np.tanh((y + .5 * n) * 1.4) / 1.4 * ss(0, .003, t) * (1 - ss(dur - .15, dur, t))
+
+def crash(r, dur=2.2, lo=2600):
+    """Light breaking: a wide shimmer that dies slowly."""
+    n = int(dur * SR); t = np.arange(n) / SR; x = r.standard_normal((n, 2)); return (filt(x, 'band', [lo, 11000], 1) * np.exp(-t / (dur * .22))[:, None] + .4 * filt(x, 'high', 6500, 1) * np.exp(-t / .07)[:, None]) * (ss(0, .004, t) * (1 - ss(dur * .7, dur, t)))[:, None]
+
+def riser(r, dur, lo=300, hi=6500, curve=2.0):
+    """Air drawn towards the next beat: it opens, climbs and stops exactly at the end."""
+    n = int(dur * SR); u = np.arange(n) / n; x = r.standard_normal((n, 2)); y = np.zeros((n, 2)); edges = np.geomspace(lo, hi, 7)
+    for i in range(6): y += filt(x, 'band', [edges[i], edges[i + 1]], 1) * (np.exp(-((u * 6.4 - i - .4) / 1.5) ** 2))[:, None]
+    return y * (u ** curve * (1 - ss(1 - .012 / dur, 1, u)))[:, None]

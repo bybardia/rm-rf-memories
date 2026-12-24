@@ -5,9 +5,10 @@ import { PB } from '../particles.js';
 import { BLUE, PINK } from '../palette.js';
 import { poseFigure, mixPose } from '../figure.js';
 import { silhouette } from '../silhouette.js';
-import { lerp, smooth, smoother, bump } from '../util.js';
-const { spin: SPIN, fall: FALL, caught: CAUGHT } = TL.files[2].ev, BRK = TL.files[2].break;
-// Four poses, one per beat. None of them is a dance step anyone ever taught.
+import { lerp, smooth, smoother } from '../util.js';
+import { poseDad, follow } from '../dad.js';
+const { spin: SPIN, caught: CAUGHT } = TL.files[2].ev, BRK = TL.files[2].break;
+// The dancer in the lullaby: four poses, one per beat. In his own memory he moves with his whole weight, see dad.js.
 const MOVES = [
   { pelvis: [0.1, 0.82], lean: 0.27, tilt: -0.2, head: -0.36, handL: [-0.4, 1.7], handR: [0.72, 1.0], bendAL: 1, bendAR: -1, footL: [-0.47, 0.36], footR: [0.2, 0.05], bendLL: -1, bendLR: 1, toeL: [-0.7, 0.55], toeR: [0.95, -0.12] }, // kick, one arm up
   { pelvis: [0.02, 0.68], lean: -0.1, tilt: 0.14, head: 0.2, handL: [-0.26, 1.0], handR: [0.32, 1.06], bendAL: -1.25, bendAR: 1.25, footL: [-0.36, 0.05], footR: [0.32, 0.05], bendLL: 0.55, bendLR: -0.75, toeL: [-0.9, -0.12], toeR: [0.9, -0.12] }, // knock knees, chicken wings
@@ -19,16 +20,6 @@ export function danceAt(t) {
   j.pelvis[1] += 0.03 * hop; j.lean += 0.035 * w; j.head += 0.06 * Math.sin(t * 12.566); j.handL[1] += 0.03 * w; j.handR[0] += 0.03 * Math.cos(t * 12.566); return j;
 }
 export const poseDancer = (bones, b, t, s = 1, parent = null) => poseFigure(bones, b, danceAt(t), s, parent);
-// The night he spun: two quick turns, dizzy, nearly over, one big step, and on with the dance.
-function night(t) {
-  const [A, Z] = SPIN, base = danceAt((t - 28) * 2); if (t < A || t > CAUGHT + 0.6) return base;
-  const u = smooth(A + 0.05, Z + 0.1, t), th = 4 * Math.PI * u, c = Math.cos(th), s = Math.sin(th), n = (v, w) => v + w * Math.sin(t * 9);
-  const spin = { pelvis: [0.02 + 0.03 * s, 0.855], lean: 0.03 * s, tilt: 0, head: 0.08 * c, turn: th, handL: [0.02 - 0.71 * c, 1.27 + 0.06 * s], handR: [0.02 + 0.71 * c, 1.27 - 0.06 * s], bendAL: c, bendAR: -c, footL: [0.02 - 0.24 * c, 0.3], footR: [0.03, 0.05], bendLL: -c, bendLR: 0.25, toeL: [-0.8 * c, -0.45], toeR: [0.95 * c + 0.01, -0.12] };
-  const reel = (t - FALL) * 15, over = { pelvis: [0.36, 0.8], lean: 0.78, tilt: 0.12, head: 0.3, turn: 0, handL: [0.13 + 0.12 * Math.cos(reel), 1.42 + 0.27 * Math.sin(reel)], handR: [1.27 + 0.1 * Math.cos(reel + 2.4), 0.98 + 0.27 * Math.sin(reel + 2.4)], bendAL: 1, bendAR: -1, footL: [-0.4, 0.62], footR: [0.1, 0.05], bendLL: -0.9, bendLR: 0.6, toeL: [-0.9, 0.35], toeR: [0.95, -0.12] };
-  const wide = { pelvis: [0.42, 0.62], lean: 0.12, tilt: -0.1, head: -0.1, turn: 0, handL: [-0.16, n(1.3, 0.05)], handR: [1.0, n(1.22, -0.05)], bendAL: 1, bendAR: -1, footL: [-0.02, 0.05], footR: [0.9, 0.05], bendLL: -1, bendLR: 1, toeL: [-0.9, -0.12], toeR: [0.95, -0.12] };
-  const off = (p) => (p === spin && u >= 1 ? { ...p, turn: 0 } : p), s0 = off(spin), k = [smooth(A, A + 0.22, t), smooth(Z - 0.05, FALL, t), smooth(FALL + 0.12, CAUGHT, t), smooth(CAUGHT + 0.1, CAUGHT + 0.6, t)];
-  if (t < Z - 0.05) return { ...mixPose(s0, base, 1 - k[0]), turn: th }; if (t < FALL + 0.12) return { ...mixPose(s0, over, k[1]), turn: u < 1 ? th : 0 }; if (t < CAUGHT + 0.1) return mixPose(over, wide, k[2]); return mixPose(wide, base, k[3]);
-}
 const angle = (t) => lerp(-0.33, 0.27, smoother(SPIN[0] - 1.2, CAUGHT + 1.6, t));
 export default {
   file: 'dad_dancing.mov', air: [0.004, 0.009, 0.024], pace: 1.95, fall: [0, -2.4, 0], sweep: [0, 0.12, 0], stay: 0.45, // straight down; he is the last to go
@@ -36,7 +27,7 @@ export default {
     const pb = new PB(41), r = pb.r, z = -1.7, B = { pal: BLUE }, line = (a, b, n, e = {}) => pb.chalk([...a, z], [...b, z], Math.round(n * 1.1), { ...B, w: 0.0065, ...e, sh: (e.sh ?? 0.5) * 0.42 }, 0.007);
     const box = (x0, y0, x1, y1, n, e) => { line([x0, y0], [x1, y0], n, e); line([x1, y0], [x1, y1], n, e); line([x1, y1], [x0, y1], n, e); line([x0, y1], [x0, y0], n, e); };
     const wash = (x0, y0, x1, y1, n, e) => { for (let i = 0; i < n; i++) pb.add(r.range(x0, x1), r.range(y0, y1), z - 0.02, { ...B, w: r.range(0.03, 0.07), a: 0.7, ...e, sh: (e.sh ?? 0.1) * 0.5 }); };
-    for (let i = 0; i < 260; i++) pb.add(r.gauss() * 1.3, 1.5 + r.gauss() * 0.7, z - 0.4, { ...B, w: r.range(0.3, 0.7), sh: 0.016, a: 0.55 });
+    for (let i = 0; i < 260; i++) pb.add(r.gauss() * 1.3, 1.5 + r.gauss() * 0.7, z - 0.4, { ...B, w: r.range(0.3, 0.7), sh: 0.016, a: 0.55, x: [0, 0, 0, 7] });
     // Checkered floor.
     for (let i = 0; i < 17000; i++) { const x = r.range(-3.6, 3.6), q = -1.7 + 3.4 * r(), on = (Math.floor(x / 0.48) + Math.floor(q / 0.48)) & 1, lit = Math.exp(-(x * x) / 1.5 - (q * q) / 1.1); pb.add(x, 0, q, { ...B, w: r.range(0.006, 0.011), sh: (on ? 0.3 : 0.018) * (0.1 + 1.5 * lit) * r.range(0.5, 1.5), a: 0.85, occ: 0.3 }); }
     wash(-1.62, 1.18, -0.62, 1.98, 900, { sh: 0.34, w: 0.045 }); for (let i = 0; i < 420; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * 0.092; pb.add(-0.86 + Math.cos(a) * d, 1.78 + Math.sin(a) * d, z, { ...B, w: 0.0105, sh: 0.6 }); }
@@ -59,7 +50,7 @@ export default {
   },
   // A falling pixel covers its own blue light, and bare pink on dark blue looks red. So the pink itself turns cooler and lighter as the curtains break.
   tint: (i, c, t) => (i === PINK ? c.map((v, j) => lerp(v, [1.5, 0.52, 1.45][j], smooth(BRK + 0.05, BRK + 0.4, t))) : c),
-  update(o, t) { poseFigure(o.bones, 1, night(t), 1, new THREE.Matrix4().makeRotationY(angle(t))); o.u.uJit.value = 0.008; o.u.uForget.value = 0.4; o.u.uTrail.value.set(-0.5 * Math.sin(t * Math.PI), 0.12, 0); },
-  // The camera walks around him, and nearly falls over when he does.
-  cam(t) { const a = angle(t), R = 5.05 - 0.5 * smooth(SPIN[0], FALL, t), k = bump(FALL + 0.05, 0.6, t), x = 0.34 * smooth(SPIN[1] - 0.1, FALL + 0.1, t) * (1 - smooth(CAUGHT + 0.2, CAUGHT + 1.2, t)); return { pos: [Math.sin(a) * R + 0.12 + x, 1.3 - 0.2 * k, Math.cos(a) * R], target: [0.04 + x, 1.13 - 0.05 * k, 0], roll: -0.15 * k }; },
+  update(o, t) { const a = angle(t), M = new THREE.Matrix4().makeRotationY(a); poseDad(o.bones, 1, t, a); for (let i = 1; i <= 14; i++) o.bones[i].premultiply(M); o.u.uJit.value = 0.008; o.u.uForget.value = 0.4; const v = (follow(t + 0.05)[0] - follow(t - 0.05)[0]) * 10; o.u.uTrail.value.set(-0.45 * v, 0.12, 0); },
+  // The camera walks around him, follows a little late, and leans when he leans.
+  cam(t) { const a = angle(t), R = lerp(5.0, 4.65, smooth(SPIN[0], CAUGHT, t)), [x, roll] = follow(t); return { pos: [Math.sin(a) * R + 0.08 + x * 0.9, 1.3, Math.cos(a) * R], target: [x * 0.9, 1.12, 0], roll }; },
 };

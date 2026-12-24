@@ -38,7 +38,7 @@ export function poseBike(bones, b, spin, body, steer = 0) {
   w(1, BIKE.rear, -spin); w(2, BIKE.front, -spin); w(3, BIKE.bb, -spin * 0.42);
   if (steer) bones[b + 2].makeRotationZ(-spin).premultiply(new THREE.Matrix4().makeRotationY(steer)).setPosition(...BIKE.front, 0).premultiply(body);
 }
-export const pedal = (spin, far) => { const a = -spin * 0.42 - Math.PI / 2 + (far ? Math.PI : 0); return [BIKE.bb[0] + Math.cos(a) * BIKE.crank, BIKE.bb[1] + Math.sin(a) * BIKE.crank]; };
+export const pedal = (spin, far) => { const a = -spin * 0.4833 - Math.PI / 2 + (far ? Math.PI : 0); return [BIKE.bb[0] + Math.cos(a) * BIKE.crank, BIKE.bb[1] + Math.sin(a) * BIKE.crank]; };
 // Coordinates on a bird: s across the wings (-1..1), v along the chord, last value flags the body.
 export function birdUV(r, i, n) {
   if (i < n * 0.24) return [r.range(-1, 1), r.range(-0.5, 0.5), 0, 1]; let u; do { u = r(); } while (r() > (1 - u) ** 0.6 + 0.08); return [(r() < 0.5 ? -1 : 1) * u, r() < 0.2 ? -0.5 + 0.08 * r() : r.range(-0.5, 0.5), 0, 0];

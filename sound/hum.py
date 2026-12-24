@@ -135,7 +135,8 @@ def dry():
     ratio = signal.sosfiltfilt(signal.butter(1, 4, fs=SR, output='sos'), np.maximum(ratio, 0)); base = np.median(ratio[want > .16 * db(-10)]); y = y * np.where(ratio > 0, (np.maximum(ratio, .25 * base) / base) ** .6, 1) * base
     y *= ss(-60, -38, up(lvl)) + 0; S = notes(); ends = [max(s['end'] for s in S if s['p'] == p) for p in range(5)]
     for p in range(5):                                                                     # she breathes in before each phrase
-        st = REC + 4 * p + LATE[p]; room_ = .62 if p == 0 else max(.24, min(.44, st - ends[p - 1] - .09)); d = room_ * r.uniform(.93, 1.0); b = inhale(r, d, .0125 * (1.25 if p in (0, 2) else .9)); i = int((st - .055 - d - T0) * SR); y[i:i + len(b)] += b; BREATH[p] = i
+        st = REC + 4 * p + LATE[p]; room_ = .62 if p == 0 else max(.24, min(.44, st - ends[p - 1] - .09)); d = room_ * r.uniform(.93, 1.0); b = inhale(r, d, .0125 * (1.25 if p in (0, 2) else .9)); i = int((st - .055 - d - T0) * SR); BREATH[p] = i
+        if i + len(b) <= n: y[i:i + len(b)] += b
     return y
 
 BREATH = {}                             # sample where the breath before each phrase begins
@@ -149,6 +150,16 @@ def take():
         if k + 1 in BREATH: x[-f:] *= np.linspace(1, 0, f)
         n = min(len(x), len(out) - j); out[j:j + n] += x[:n]
     return out
+
+LEAD = 1.2                              # the finale starts this long before its first note, with a breath
+def finale():
+    """The last three chords and home, hummed by five of her."""
+    global SONG, LEN, rng; keep = SONG, LEN, rng; LEN = 6.4; out = np.zeros((int(5.4 * SR), 2)); w = room(33, rt=1.5, bright=.5, pre=.018, size=1.2)
+    parts = [((65, 67, 69, 70), .15, .95), ((62, 63, 63, 65), -.35, 1.0), ((58, 58, 57, 58), .42, .95), ((53, 55, 53, 53), -.6, .8), ((74, 75, 77, 82), .0, .34)]
+    for k, (ns, side, g) in enumerate(parts):
+        SONG = [[(ns[0], 1.0, 'h', .6), (ns[1], 1.0, 's', .6), (ns[2], 1.0, 's', .65), (ns[3], 1.02, 's', .7)]] + keep[0][1:]; rng = lambda s, k=k: keep[2](s + 1000 * (k + 1)); BREATH.clear()
+        y = dry()[:len(out)] ; a = (side + 1) * np.pi / 4; out += np.stack([y * np.cos(a), y * np.sin(a)], 1) * g
+    SONG, LEN, rng = keep; BREATH.clear(); u = np.arange(len(out)) / SR; out *= (1 - ss(5.05, 5.35, u))[:, None]; return out + .35 * wet(out, w)
 
 def render():
     """Stereo hum in its room. Starts at IN."""

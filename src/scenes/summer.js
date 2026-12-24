@@ -7,7 +7,8 @@ import { buildKite } from '../objects.js';
 import { poseFigure, mixPose } from '../figure.js';
 import { silhouette } from '../silhouette.js';
 import { smooth, smoother, lerp, ramp, bump } from '../util.js';
-const { ev: { gust: GUST, run: RUN }, break: SNAP } = TL.files[0], SPEED = 1.46, S = 1.16, SUN = [-8.1, 3.2, -14];
+// STEP: a step takes two thirds of a beat, so every foot lands on a note.
+const { ev: { gust: GUST, run: RUN }, break: SNAP } = TL.files[0], S = 1.16, STEP = 2 / 3, SPEED = (0.88 * S) / STEP,  SUN = [-8.1, 3.2, -14];
 const hill = (x, z) => 1.02 * Math.exp(-((x + 2.7) ** 2) / 9 - (z * z) / 7) + 0.1 * Math.sin(x * 0.7 + z * 0.4);
 export default {
   file: 'summer_98.jpg', air: [0.02, 0.0115, 0.003], pace: 1.5, fall: [3.6, 0.9, 0], sweep: [-0.09, 0.03, 0], stay: 0.25, // blown away with the wind
@@ -34,12 +35,12 @@ export default {
   wind(t) { return 0.12 * smooth(GUST - 1, GUST, t) + 0.95 * smooth(GUST, GUST + 0.7, t) * (1 - 0.35 * smooth(GUST + 1.2, SNAP - 0.8, t)) + 0.5 * smooth(SNAP - 0.7, SNAP + 0.3, t); },
   child(t) { const x = -2.2 + SPEED * (ramp(RUN[0], RUN[0] + 0.6, t) - ramp(RUN[1] - 0.15, RUN[1] + 0.75, t)) - 0.12 * smooth(GUST + 0.25, GUST + 0.5, t); return [x, hill(x, 0) + 0.02, 0]; },
   kite(t) {
-    const pull = smooth(GUST + 0.1, GUST + 0.65, t), free = Math.max(0, t - SNAP), k = this.child(t)[0], tug = pull * (0.3 * Math.sin(t * 4.3) + 0.16 * Math.sin(t * 7.1));
+    const pull = smooth(GUST + 0.1, GUST + 0.65, t), free = Math.max(0, t - SNAP), k = this.child(t)[0], tug = pull * (0.3 * Math.sin((t * 4 * Math.PI) / 3) + 0.16 * Math.sin(t * 2 * Math.PI));
     const x = k + lerp(4.5, 4.6, pull) + 0.9 * bump(GUST + 0.6, 0.55, t) + 0.25 * Math.sin(t * 0.5) + tug * 0.5 + free * 2.1 + 2.3 * free * free, y = 4.95 + 0.2 * Math.sin(t * 0.9) + 0.55 * bump(GUST + 0.7, 0.8, t) - 0.35 * bump(GUST + 1.9, 0.7, t) + tug * 0.55 + free * 1.0 + 0.5 * free * free;
     return new THREE.Matrix4().compose(new THREE.Vector3(x, y, -0.6), new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.18, -0.42 + 0.2 * Math.sin(t * 0.8 + pull * 3), -0.36 - 0.22 * pull + 0.09 * Math.sin(t * 1.1) + tug * 0.5 - free * 1.5)), new THREE.Vector3(1.12, 1.12, 1.12));
   },
   pose(t) {
-    const x = this.child(t)[0], ph = (x / S) * (Math.PI / 2 / 0.44), st = (p) => [Math.cos(p) * 0.44, 0.06 + Math.max(0, -Math.sin(p)) * 0.42], a = st(ph), b = st(ph + Math.PI), hop = 0.035 * Math.cos(ph * 2), w = Math.sin(t * 5) * 0.02;
+    const x = this.child(t)[0], ph = ((x - this.child(RUN[1] - 0.2)[0]) / S) * (Math.PI / 2 / 0.44) + (Math.PI * (RUN[1] - 0.2 - 12)) / STEP, st = (p) => [Math.cos(p) * 0.44, 0.06 + Math.max(0, -Math.sin(p)) * 0.42], a = st(ph), b = st(ph + Math.PI), hop = 0.035 * Math.cos(ph * 2), w = Math.sin(t * 5) * 0.02;
     const stand = { side: true, headScale: 1.25, pelvis: [0, 0.85], lean: -0.06, head: -0.18, handR: [0.42, 1.36 + w], handL: [0.36, 1.24 + w], bendAR: -1, bendAL: -1, footL: [-0.15, 0.06], footR: [0.13, 0.06], bendLL: 1, bendLR: 1, toeL: [1, -0.1], toeR: [1, -0.1] };
     const yank = { ...stand, pelvis: [0.05, 0.82], lean: 0.12, head: -0.35, handR: [0.6, 1.62], handL: [0.52, 1.5], footL: [-0.34, 0.07], footR: [0.2, 0.06] };
     const run = { ...stand, pelvis: [0, 0.82 + hop], lean: 0.3, head: -0.42, handR: [0.62, 1.5 + 0.05 * Math.sin(ph * 2)], handL: [0.12 - 0.34 * Math.cos(ph), 0.98 + 0.12 * Math.abs(Math.cos(ph))], footL: a, footR: b, toeL: [1, a[1] > 0.12 ? -0.7 : -0.1], toeR: [1, b[1] > 0.12 ? -0.7 : -0.1] };

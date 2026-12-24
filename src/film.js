@@ -24,15 +24,17 @@ const K0 = 2.6, warp = (z) => Math.asinh(z / K0), unwarp = (w) => K0 * Math.sinh
 const HUM = { s: lullaby, at: [I_POS[0], I_POS[1], 0], from: TL.hum.start - 0.6, to: TL.pullBack[0] + 2.8 };
 const y = (row) => -row * ROW + 0.35, left = (x, w) => x + w / 2;
 // Terminal framing: [time, centre x, centre y, visible width]. The left edge hides the host name until the end.
+// A fifth value: the move starts with a hit, at full speed, and runs out.
 // Between two memories the frame waits where the camera comes out: on the line that has just been printed.
-const [OUT0, OUT1, OUT2, OUT3, OUT4] = TL.files.map((f) => f.exit[0]), PB0 = TL.pullBack[0], PB1 = TL.pullBack[1], ANSWER = TL.lines.find((l) => l.answer).at;
-const FRAMES = [[0, left(-1.35, 14), y(0), 14], [2.0, left(-1.35, 14.6), y(0) - 0.1, 14.6], [3.7, left(-1.6, 23.5), -5.0, 23.5], [7.0, left(-1.6, 22.8), -5.3, 22.8], [OUT0, left(-1.5, 26), y(5.5), 26], [OUT1, left(-1.5, 27), y(6.4), 27], [OUT2, left(-1.5, 27), y(7.7), 27], [OUT3, left(-1.5, 27), y(8.6), 27], [OUT4, left(-1.6, 29), y(9.2), 29],
-  [47.4, left(-1.35, 43.2), y(11.7), 43.2], [TL.glide[0], left(-1.3, 42.9), y(11.8), 42.9], [TL.glide[1], 33.3, y(13) + 0.05, 16.6], [53.0, 33.35, y(13) + 0.05, 15.4], [54.1, left(-1.6, 26.5), y(14.8), 26.5], [55.6, left(-1.6, 26.5), y(14.9), 26.5], [56.7, left(-1.6, 30), y(16), 30], [58.2, left(-1.6, 29.6), y(16.2), 29.6], [60.1, I_POS[0], I_POS[1] + 0.12, 8.6], [61.7, I_POS[0], I_POS[1] + 1.95, 16.6], [PB0, I_POS[0], I_POS[1] + 1.95, 18.4],
+const [OUT0, OUT1, OUT2, OUT3, OUT4] = TL.files.map((f) => f.exit[0]), PB0 = TL.pullBack[0], PB1 = TL.pullBack[1], ANSWER = TL.lines.find((l) => l.answer).at, { push: PUSH, words: WORDS } = TL, F1 = 1 / TL.fps; // F1: one frame early, so the first moved picture is there with the hit
+const FRAMES = [[0, left(-1.35, 14), y(0), 14], [2.3, left(-1.35, 14.6), y(0) - 0.1, 14.6], [3.8, left(-1.6, 23.5), -5.0, 23.5], [7.0, left(-1.6, 22.8), -5.3, 22.8], [OUT0, left(-1.5, 26), y(5.5), 26], [OUT1, left(-1.5, 27), y(6.4), 27], [OUT2, left(-1.5, 27), y(7.7), 27], [OUT3, left(-1.5, 27), y(8.6), 27], [OUT4, left(-1.6, 29), y(9.2), 29],
+  [46.95, left(-1.35, 43.2), y(11.7), 43.2], [PUSH[0] - F1, left(-1.35, 43.2), y(11.7), 43.2, 1], [PUSH[0] + 0.93, 27.9, y(12.5), 27.6], [PUSH[1] - F1, 27.9, y(12.5), 27.6, 1], [PUSH[1] + 0.93, 33.32, y(13) + 0.05, 17],
+  ...WORDS.flatMap((w, i) => [[w - F1, 33.32, y(13) + 0.05, 17 - 0.55 * i, 1], [w + 0.8, 33.32, y(13) + 0.05, 16.45 - 0.55 * i]]), [TL.fadeOld[1] - F1, 33.32, y(13) + 0.05, 15.35], [TL.newPrompt[1], left(-1.6, 27), y(15.2), 27], [54.9, left(-1.6, 27), y(15.25), 27], [56.6, left(-1.6, 29.8), y(16.1), 29.8], [58.2, left(-1.6, 29.6), y(16.2), 29.6], [60.1, I_POS[0], I_POS[1] + 0.12, 8.6], [61.7, I_POS[0], I_POS[1] + 1.95, 16.6], [PB0, I_POS[0], I_POS[1] + 1.95, 18.4],
   [PB1, -3.6, y(18.4), 22.6], [ANSWER, -3.6, y(18.5), 21.8],
   // The answer can be read for a second. Then the camera eases towards it and arrives just before the cut.
   [ANSWER + 1.1, -3.6, y(18.5), 21.6], [TL.cutToBlack, -8.2, y(18.75), 12.8], [TL.duration, -8.2, y(18.75), 12.8]];
 function terminalPose(t) {
-  let i = 0; while (i < FRAMES.length - 2 && t > FRAMES[i + 1][0]) i++; const a = FRAMES[i], b = FRAMES[i + 1], along = a[0] === TL.glide[0], s = (t - a[0]) / (b[0] - a[0]), u = a[0] > ANSWER ? smooth(0, 1, s) : smoother(0, 1, s), v = (k) => lerp(a[k], b[k], !along ? u : k === 3 ? smoother(0, 0.72, s) : smoother(0.18, 1, s)); // on the error line: first closer, then along it
+  let i = 0; while (i < FRAMES.length - 2 && t > FRAMES[i + 1][0]) i++; const a = FRAMES[i], b = FRAMES[i + 1], s = (t - a[0]) / (b[0] - a[0]), u = a[4] ? 1 - (1 - s) ** 3 : a[0] > ANSWER ? smooth(0, 1, s) : smoother(0, 1, s), v = (k) => lerp(a[k], b[k], u);
   const x = v(1), yy = v(2), d = v(3) / DW; return { pos: [x + 0.16 * Math.sin(t * 0.23), yy + 0.1 * Math.sin(t * 0.31), d], target: [x, yy, 0] };
 }
 export class Film {
